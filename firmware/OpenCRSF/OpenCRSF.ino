@@ -26,7 +26,7 @@
  * @project  OpenCRSF
  * @hardware ESP32-C3 SuperMini
  * @board    esp32:esp32:esp32c3  (Arduino IDE 2 board manager)
- * @version  1.0.0
+ * @version  2.0.0
  * @license  MIT
  * @author   OpenCRSF contributors
  */
@@ -35,6 +35,7 @@
 #include "crsf.h"
 #include "servo.h"
 #include "failsafe.h"
+#include "drive_mode.h"
 
 // ============================================================
 //  Subsystem objects
@@ -48,6 +49,9 @@ static ServoManager g_servo;
 
 /** Failsafe and LED state machine. */
 static FailsafeManager g_failsafe;
+
+/** Gear selector and brake logic for the throttle output. */
+static DriveMode g_drive;
 
 // ============================================================
 //  Diagnostic serial (optional — USB CDC on ESP32-C3)
@@ -103,6 +107,12 @@ static void printDiagnostics();
 
 void setup()
 {
+    // Start the outputs first: the ESC needs a neutral pulse at power-up, and
+    // the USB wait below takes 1.5 s when no computer is connected.
+    g_failsafe.begin();   // LED and state machine
+    g_servo.begin();      // LEDC PWM — parks all outputs at neutral
+    g_crsf.begin();       // UART1 at 420 000 baud
+
     // Diagnostic UART (USB CDC) — available on ESP32-C3 via Serial.
     Serial.begin(DIAG_SERIAL_BAUD);
     // Short non-blocking wait for the USB enumeration to settle.
@@ -114,20 +124,15 @@ void setup()
 
     Serial.println(F(""));
     Serial.println(F("╔══════════════════════════════╗"));
-    Serial.println(F("║       OpenCRSF v1.0.0        ║"));
+    Serial.println(F("║       OpenCRSF v2.0.0        ║"));
     Serial.println(F("║  CRSF → PWM  ESP32-C3        ║"));
     Serial.println(F("╚══════════════════════════════╝"));
     Serial.printf ("  CRSF UART : GPIO%d (RX) / GPIO%d (TX) @ %lu baud\r\n",
                    PIN_CRSF_RX, PIN_CRSF_TX, (unsigned long)CRSF_BAUD);
     Serial.printf ("  Servo CH  : %d channels @ %d Hz\r\n",
                    SERVO_CHANNEL_COUNT, SERVO_FREQ_HZ);
-    Serial.printf ("  Failsafe  : %d ms timeout\r\n", CRSF_TIMEOUT_MS);
+    Serial.printf ("  Failsafe  : %lu ms timeout\r\n", (unsigned long)CRSF_TIMEOUT_MS);
     Serial.println(F(""));
-
-    // Initialise subsystems in dependency order.
-    g_failsafe.begin();   // LED and state machine first (visual feedback during boot)
-    g_servo.begin();      // LEDC PWM — parks all outputs at neutral
-    g_crsf.begin();       // UART1 at 420 000 baud
 
     g_lastDiagMs = millis();
 
@@ -186,7 +191,14 @@ static void applyLiveChannels()
     for (uint8_t i = 0; i < SERVO_CHANNEL_COUNT; ++i) {
         // CHANNEL_MAP translates servo output index → CRSF channel index.
         const uint8_t  crsfCh = CHANNEL_MAP[i];
-        const uint16_t us     = g_crsf.getChannelUs(crsfCh);
+        uint16_t us           = g_crsf.getChannelUs(crsfCh);
+
+        if (DRIVE_MODE_ENABLED && i == THROTTLE_OUTPUT_INDEX) {
+            us = g_drive.update(us,
+                                g_crsf.getChannelUs(GEAR_CRSF_CHANNEL),
+                                g_crsf.getChannelUs(BRAKE_CRSF_CHANNEL),
+                                millis());
+        }
         g_servo.setChannel(i, us);
     }
 }
@@ -197,9 +209,10 @@ static void applyLiveChannels()
 
 static void applyFailsafeChannels()
 {
+    g_drive.onLinkLost();
+
     for (uint8_t i = 0; i < SERVO_CHANNEL_COUNT; ++i) {
-        // Channel index 2 = CH3 = throttle.  All others are control surfaces.
-        const uint16_t us = (i == 2u)
+        const uint16_t us = (i == THROTTLE_OUTPUT_INDEX)
             ? FailsafeManager::failsafeThrottleUs()
             : FailsafeManager::failsafeSteeringUs();
 
@@ -225,6 +238,13 @@ static void printDiagnostics()
                   (unsigned long)g_crsf.frameCount(),
                   (unsigned long)g_crsf.crcErrorCount(),
                   (unsigned long)g_crsf.msSinceLastFrame());
+
+    if (DRIVE_MODE_ENABLED) {
+        const char gear = g_drive.gear() == Gear::DRIVE   ? 'D'
+                        : g_drive.gear() == Gear::REVERSE ? 'R' : 'P';
+        Serial.printf("       Gear=%c%s\r\n", gear,
+                      g_drive.isLocked() ? "  (lower the throttle to unlock)" : "");
+    }
 
     // Print all six servo output values.
     Serial.print(F("       Servos: "));

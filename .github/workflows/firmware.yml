@@ -1,0 +1,34 @@
+name: Firmware
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run host tests
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -Itests/stubs -Ifirmware/OpenCRSF \
+            tests/test_firmware.cpp firmware/OpenCRSF/drive_mode.cpp \
+            firmware/OpenCRSF/crsf.cpp firmware/OpenCRSF/crc.cpp -o test_firmware
+          ./test_firmware
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install the ESP32 core
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.3.10
+      - name: Compile for ESP32-C3
+        run: arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc firmware/OpenCRSF

@@ -1,0 +1,15 @@
+# Tests
+
+These tests run the drive mode and the CRSF parser on a PC, without an ESP32.
+They need a C++17 compiler.
+
+```bash
+g++ -std=c++17 -Wall -Wextra -Itests/stubs -Ifirmware/OpenCRSF \
+    tests/test_firmware.cpp firmware/OpenCRSF/drive_mode.cpp \
+    firmware/OpenCRSF/crsf.cpp firmware/OpenCRSF/crc.cpp -o test_firmware
+./test_firmware
+```
+
+They cover the gears, brake, throttle lock, reverse sequence, frame decoding and
+corrupted frames. One test sends 300,000 random inputs to a simple ESC model and checks
+that the car never reverses in D or P. They do not replace a test on the real ESC.

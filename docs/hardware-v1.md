@@ -1,40 +1,15 @@
 # V1 hardware
 
-V1 is the first working OpenCRSF hardware revision.
+V1 is the first working revision, dated 2026-07-11. It was built and tested.
 
-## Original electrical schematic
+![OpenCRSF V1 PCB](images/opencrsf-v1-pcb.png)
 
-The original EasyEDA schematic is included directly in the repository. A GitHub-renderable preview is provided separately, while the original export is kept unchanged.
+It contains an ESP32-C3 SuperMini, an ELRS receiver connector, six PWM connectors, power
+and status LEDs, capacitors, and a 1x5 header with 3.3 V and GPIO 7 to 10.
 
-<img src="https://raw.githubusercontent.com/Efe-Bostanci/OpenCRSF/main/hardware/v1/Schematic_OpenCRSF_2026-10-07-preview.svg" alt="OpenCRSF V1 schematic preview" />
+## Known limitation
 
-The schematic title is **OpenCRSF (CRSF to PWM converter)**, revision **1.0**, dated **2026-07-11**.
-
-This is the original schematic export. It is not a recreated or simplified drawing.
-
-## Circuit
-
-The V1 schematic is built around an **ESP32-C3 SuperMini** and includes six PWM output channels:
-
-- CH1
-- CH2
-- CH3
-- CH4
-- CH5
-- CH6
-
-It also includes an ELRS receiver interface, indicator LEDs, decoupling/bulk capacitors and a 1x5 2 mm SMD header.
-
-The schematic contains the GPIO/net labels used by the original design. The exact electrical connections should be read from the source schematic above rather than inferred from a simplified block diagram.
-
-## Revision boundary
-
-This page describes **V1 only**.
-
-V2 is a separate hardware revision with a redesigned power/protection section. V1 and V2 component lists must not be mixed.
-
-The firmware currently in the repository is the V1 firmware and is also intended for V2.
-
-## Source assets
-
-The repository contains the original V1 schematic export in SVG format. The SVG is the actual schematic export from the project and is linked above.
+The power section used a PTC fuse, a TVS diode and bulk capacitors. The electronics were
+not well isolated from the high-current servo path and there was no reverse-polarity
+protection. An ELRS receiver was damaged in a later test when the BEC was connected.
+V2 redesigns this section.

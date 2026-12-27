@@ -139,8 +139,8 @@ void CrsfParser::processByte(uint8_t byte)
 
                 // Sanity check: CRSF frames are never shorter than 4 bytes total
                 // (sync + len + type + CRC) and never longer than CRSF_MAX_FRAME_LEN.
-                const uint8_t totalBytes = static_cast<uint8_t>(2u + frameLen);
-                if (frameLen < 2 || totalBytes > CRSF_MAX_FRAME_LEN) {
+                // Compare before adding: 2 + 254 would wrap around in 8 bits.
+                if (frameLen < 2u || frameLen > CRSF_MAX_FRAME_LEN - 2u) {
                     // Malformed length — resync.
                     resetParser();
                     _state = CrsfState::WAIT_SYNC;
@@ -148,7 +148,7 @@ void CrsfParser::processByte(uint8_t byte)
                 }
 
                 _buf[_bufPos++] = byte;
-                _expectedLen = totalBytes;   // total bytes we need in _buf
+                _expectedLen = static_cast<uint8_t>(2u + frameLen);   // total bytes we need in _buf
                 _state = CrsfState::RECEIVING;
             }
             break;

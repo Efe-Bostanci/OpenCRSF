@@ -21,3 +21,7 @@ arduino_cache/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Host test binaries
+/test_firmware
+*.exe

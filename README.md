@@ -1,181 +1,84 @@
 # OpenCRSF
 
-**CRSF receiver → 6-channel PWM controller built around an ESP32-C3 SuperMini**
+[![Firmware](https://github.com/Efe-Bostanci/OpenCRSF/actions/workflows/firmware.yml/badge.svg)](https://github.com/Efe-Bostanci/OpenCRSF/actions/workflows/firmware.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-OpenCRSF is a custom RC electronics project developed to use an ExpressLRS receiver with hardware that expects conventional PWM signals.
+**An ESP32-C3 board that connects an ExpressLRS receiver to standard RC servos and ESCs.**
 
-The project began as a simple CRSF-to-PWM converter for an RC car. After a power-related hardware failure damaged an ELRS receiver, the project expanded into a protected controller with separate attention to signal handling, power distribution and fault protection.
+OpenCRSF reads the receiver's CRSF signal and drives six PWM outputs. Firmware v2 adds
+car-style controls: a D / P / R gear switch and a brake button.
 
-> **Important:** V1 and V2 are intentionally documented separately. The firmware currently in the repository is the V1 firmware and is also intended for V2. V2 changes the power/protection hardware, not the CRSF-to-PWM application logic.
-
-## What OpenCRSF does
-
-RadioMaster transmitter  
-→ ExpressLRS receiver  
-→ **CRSF / UART**  
-→ **ESP32-C3 SuperMini**  
-→ **6 × PWM outputs**  
-→ servos / ESC
-
-The firmware parses CRSF frames, maps receiver channels to PWM outputs and applies failsafe positions when the receiver signal is lost.
-
-### System architecture
+📖 **User guide:** [English](docs/user-guide.md) · [Türkçe](docs/kullanim-kilavuzu.md)
 
 ![OpenCRSF system architecture](docs/diagrams/opencrsf-system-architecture.png)
 
-## Why I built it
+## Features
 
-I was working on an RC car controlled by a FlySky FC-CT6B. I wanted to move to a RadioMaster transmitter with an ELRS receiver.
+- CRSF parser written from scratch, with no external libraries
+- Six 50 Hz PWM outputs, 1000 to 2000 µs
+- D / P / R gears and brake for "forward / brake / reverse" car ESCs
+- Throttle lock at power-up, after gear changes and after signal loss
+- Failsafe after 500 ms without a signal
+- Status LED and USB serial diagnostics
+- Automated tests and firmware build
 
-The receiver provides CRSF data, while the servos and ESC require standard PWM. Commercial CRSF-to-PWM solutions were either expensive or difficult to find, so I built my own converter.
+## Quick start
 
-The first prototype was assembled on perfboard and successfully controlled six servos and a motor. During a later test, connecting the BEC resulted in the ELRS receiver being damaged.
+1. Open [`firmware/OpenCRSF/OpenCRSF.ino`](firmware/OpenCRSF/OpenCRSF.ino) in Arduino IDE 2
+   with the esp32 board package 3.x.
+2. Select **ESP32C3 Dev Module**, enable **USB CDC On Boot** and upload.
+3. On the radio, assign the gear switch to **CH7** and the brake button to **CH8**.
+4. Follow the [user guide](docs/user-guide.md) for the first test, with the wheels off the
+   ground.
 
-That failure changed the direction of the project. Instead of treating it as only a signal-conversion problem, I started redesigning the power side so the receiver, ESP32 and servo system would be less exposed to power faults.
+> [!IMPORTANT]
+> Upgrading from v1 changes CH3: zero throttle is now at the bottom of the stick, and the
+> motor stays off until CH7 is set up. For a plain six-channel converter, set
+> `DRIVE_MODE_ENABLED = false` in `config.h`.
 
-## Hardware revisions
+## Controls in v2
 
-| Revision | Purpose | Status |
+| Control | Channel | Function |
 |---|---|---|
-| **V1** | First working CRSF-to-PWM prototype | Built and tested |
-| **V2** | Improved power distribution and protection | Hardware in development |
-| **V3** | Dedicated buck-regulated electronics rail | Planned |
+| Throttle stick | CH3 | Zero at the bottom, full at the top |
+| 3-position switch | CH7 | D (forward), P (motor off), R (reverse) |
+| Momentary button | CH8 | Brake |
 
-### V1
+## Status
 
-[Detailed V1 hardware documentation](docs/hardware-v1.md) · [V1 PCB image](docs/images/v1%202D%20PCB.png)
+| Part | Version | Status |
+|---|---|---|
+| Firmware | [2.0.0](CHANGELOG.md) | Builds and passes PC tests; drive mode not yet confirmed on a car |
+| Hardware V1 | 1.0 | Built and tested |
+| Hardware V2 | 2.1 | Manufactured, assembled and working |
+| Hardware V3 | – | Planned: buck-regulated electronics rail |
 
-V1 was the first working hardware revision.
+Next: confirm the drive mode on the car and publish the V2.1 schematic and production files.
 
-It was tested with:
+## Documentation
 
-- 6 PWM channels
-- 6 servos
-- a brushless motor / ESC
-- ESP32-C3 SuperMini
-- ELRS receiver
-
-The V1 power section used a PTC fuse, TVS protection and bulk capacitors. It did not provide enough isolation between the high-current servo path and the sensitive electronics branch, and it had no reverse-polarity protection.
-
-The V1 hardware is kept separate from the V2 design in the documentation.
-
-### V2
-
-V2 is focused primarily on the power and protection section.
-
-The current V2 design uses a shared servo bus and a separately protected electronics branch:
-
-- shared `VBUS` for the six servo connectors
-- `F1` PTC protection
-- `D1` P6KE6.8CA bidirectional TVS protection
-- bulk capacitors on the shared bus
-- `Q1` AO3401A P-channel MOSFET for the electronics branch
-- `F2` and `D2` for additional protection and USB backfeed isolation
-- separate `SYS_5V` rail for the ESP32 and ELRS receiver
-
-**V2 schematic**
-
-![OpenCRSF V2 schematic](docs/images/opencrsf-v2-schematic.png)
-
-[Open or download the V2 schematic PDF](https://github.com/Efe-Bostanci/OpenCRSF/blob/main/hardware/v2/Schematic_OpenCRSF-V2_2026-10-10.pdf)
-
-![OpenCRSF V2 power and protection](docs/diagrams/opencrsf-v2-power-protection.png)
-
-See [V1 / V2 revision notes](docs/revisions.md) and [hardware documentation](docs/hardware.md).
-
-### V3
-
-V3 is planned around a buck regulator for the electronics rail. The objective is to make the ESP32 and ELRS receiver less dependent on the regulation quality of the external BEC.
-
-## Firmware
-
-The firmware is written for Arduino on the ESP32-C3.
-
-Current firmware characteristics:
-
-| Function | Implementation |
+| Document | Content |
 |---|---|
-| MCU | ESP32-C3 SuperMini |
-| Receiver protocol | CRSF |
-| Receiver interface | UART |
-| CRSF baud rate | 420000 |
-| PWM outputs | 6 |
-| PWM frequency | 50 Hz |
-| Signal loss handling | Failsafe positions |
-| Diagnostics | Serial output |
+| [User guide](docs/user-guide.md) | Radio setup, first test, driving, troubleshooting |
+| [Firmware](docs/firmware.md) | Pins, channels, drive logic, settings |
+| [Hardware](docs/hardware.md) | Revisions, power protection, connections |
+| [Building](firmware/README.md) | Toolchain and source files |
+| [Tests](tests/README.md) | Running the tests on a PC |
+| [Changelog](CHANGELOG.md) | Version history |
 
-The firmware is modular. The development source tree contains separate components for:
+## Background
 
-- CRSF parsing
-- CRC handling
-- servo/PWM control
-- failsafe handling
-- configuration
+I was moving an RC car from a FlySky FC-CT6B to a RadioMaster radio with an ELRS receiver.
+The receiver outputs CRSF, but the servos and ESC need PWM. The converters I found were
+expensive or hard to get, so I built one.
 
-The firmware currently shown in the repository is the **V1 firmware**. The same firmware architecture is intended to be used with V2 hardware.
-
-See [firmware documentation](docs/firmware.md).
-
-## Repository structure
-
-```text
-OpenCRSF/
-├── README.md
-├── LICENSE
-├── .gitignore
-├── firmware/
-│   ├── OpenCRSF.ino.cpp
-│   └── README.md
-├── hardware/
-│   └── v1/
-│       └── Schematic_OpenCRSF_2026-10-07.svg
-└── docs/
-    ├── firmware.md
-    ├── hardware.md
-    ├── hardware-v1.md
-    └── revisions.md
-```
-
-Generated Arduino build output such as `core/`, object files, dependency files and binaries is intentionally not part of the source repository.
-
-## Development status
-
-### Completed
-
-- CRSF input and parsing
-- ESP32-C3 based PWM conversion
-- 6-channel PWM output
-- failsafe handling
-- serial diagnostics
-- working V1 prototype
-- initial V2 power/protection architecture
-
-### In progress
-
-- V2 hardware implementation
-- final V1/V2 EasyEDA documentation
-- cleaned firmware source tree
-- hardware test documentation
-
-### Planned
-
-- V3 buck-regulated electronics supply
-- more systematic power-fault testing
-- final PCB documentation
-
-## What I learned from the project
-
-OpenCRSF has developed from a small protocol-conversion experiment into a practical embedded hardware project:
-
-**CRSF protocol → UART communication → PWM generation → failsafe logic → power distribution → protection → PCB design**
-
-The most useful part of the project has been using an actual hardware failure to guide the next revision instead of treating the converter as only a software problem.
+The first prototype worked with six servos and a motor. In a later test, connecting the BEC
+damaged the ELRS receiver. That failure turned the project from a signal converter into a
+board with its own power protection, which became V2.
 
 ## Author
 
-**Efe Bostancı**
+**Efe Bostancı**, Electrical and Electronics Engineering student
+[GitHub](https://github.com/Efe-Bostanci) · [LinkedIn](https://www.linkedin.com/in/efe-bostanci-0b3997233)
 
-Electrical and Electronics Engineering student  
-Interested in embedded systems, UAVs, RC electronics and PCB design.
-
-[GitHub profile](https://github.com/Efe-Bostanci) · [LinkedIn](https://www.linkedin.com/in/efe-bostanci-0b3997233)
+Released under the [MIT License](LICENSE).

@@ -1,61 +1,42 @@
 # Hardware
 
-OpenCRSF has two hardware revisions that must be considered separately.
+| Revision | Focus | Status |
+|---|---|---|
+| [V1](hardware-v1.md) | First CRSF-to-PWM converter | Built and tested |
+| V2 | Power distribution and protection | V2.1 boards manufactured, assembled and working |
+| V3 | Buck-regulated electronics rail | Planned |
 
-## V1
-
-[Detailed V1 hardware documentation](hardware-v1.md)
-
-V1 is the first working prototype.
-
-It demonstrated the core concept:
-
-- ELRS receiver input
-- ESP32-C3 processing
-- six PWM outputs
-- servo control
-- ESC control
-
-The V1 power section used:
-
-- PTC fuse
-- TVS diode
-- bulk capacitors
-
-The main limitation identified during testing was insufficient isolation of the sensitive electronics from the high-current power path.
+The same firmware runs on V1 and V2. Do not mix their component lists.
 
 ## V2
 
-V2 is a redesign of the power and protection section.
+V2 separates the servo power path from the ESP32 and the receiver.
 
-The current design separates the shared servo power path from the protected electronics branch.
+![V2 power and protection](diagrams/opencrsf-v2-power-protection.png)
 
-Known V2 elements:
-
-| Reference | Part / function |
+| Reference | Function in the design of 2026-10-10 |
 |---|---|
 | VBUS | Shared servo power bus |
-| F1 | PTC protection |
+| F1 | PTC resettable fuse |
 | D1 | P6KE6.8CA bidirectional TVS |
-| Q1 | AO3401A P-channel MOSFET |
-| F2 | Additional protection |
-| D2 | Additional protection / USB backfeed isolation |
-| SYS_5V | Protected electronics rail |
+| Q1 | AO3401A P-channel MOSFET for the electronics branch |
+| F2, D2 | Branch protection and USB backfeed isolation |
+| SYS_5V | Protected supply for the ESP32 and the receiver |
 
-The V2 schematic should be read from the actual EasyEDA project. This document does not replace the schematic.
+This table and the diagram describe the design of 2026-10-10. The schematic and production
+files of the manufactured V2.1 board are not in this repository yet, so do not use this
+page as a parts list for V2.1.
 
-## V3
+Two V2.1 boards have been assembled and tested with different BEC, ESC and servo
+combinations.
 
-V3 is planned to use a dedicated buck regulator for the electronics rail.
+## Connections
 
-The objective is to reduce the dependency of the ESP32 and ELRS receiver on the external BEC's regulation quality.
+| Connector | Connect to |
+|---|---|
+| CH1, CH2, CH4, CH5, CH6 | Servos |
+| CH3 | ESC |
+| Receiver | 5V, GND, receiver TX to CRSF RX, receiver RX to CRSF TX |
 
-## Important
-
-Do not merge V1 and V2 component lists.
-
-V1 describes the hardware that was actually built and tested.
-
-V2 describes the redesigned power/protection architecture.
-
-The firmware is shared between these revisions unless a later firmware change is explicitly documented.
+Check the BEC voltage and polarity before the first connection. Disconnect the ESC battery
+before you upload firmware by USB.

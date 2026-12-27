@@ -89,7 +89,7 @@ static constexpr uint16_t SERVO_PULSE_MAX_US = 2000;
 
 /**
  * LEDC timer resolution in bits.
- * 14-bit at 50 Hz gives ~0.6 µs resolution per step, well within spec.
+ * 14-bit at 50 Hz gives ~1.22 µs resolution per step, well within spec.
  */
 static constexpr uint8_t SERVO_LEDC_RESOLUTION_BITS = 14;
 
@@ -132,6 +132,55 @@ static constexpr uint16_t FAILSAFE_STEERING_US = SERVO_PULSE_MID_US;
  * Modify here for custom channel ordering without touching logic.
  */
 static constexpr uint8_t CHANNEL_MAP[SERVO_CHANNEL_COUNT] = {0, 1, 2, 3, 4, 5};
+
+// ============================================================
+//  Drive mode: D / P / R gear switch and brake button
+// ============================================================
+
+/**
+ * true  = car mode: the throttle output follows the gear switch and brake.
+ * false = plain converter: the throttle stick is passed through (v1 behaviour).
+ */
+static constexpr bool DRIVE_MODE_ENABLED = true;
+
+/** Servo output index that drives the ESC (2 = CH3 connector). */
+static constexpr uint8_t THROTTLE_OUTPUT_INDEX = 2;
+
+/** CRSF channel index of the 3-position gear switch (6 = CH7). */
+static constexpr uint8_t GEAR_CRSF_CHANNEL = 6;
+
+/** CRSF channel index of the momentary brake button (7 = CH8). */
+static constexpr uint8_t BRAKE_CRSF_CHANNEL = 7;
+
+/** Gear switch: below GEAR_LOW_US = D, above GEAR_HIGH_US = R, between = P. */
+static constexpr uint16_t GEAR_LOW_US  = 1250;
+static constexpr uint16_t GEAR_HIGH_US = 1750;
+
+/** Set to true if D and R are swapped on your switch. */
+static constexpr bool GEAR_SWITCH_INVERTED = false;
+
+/** Brake channel at or above this value means the button is pressed. */
+static constexpr uint16_t BRAKE_PRESSED_US = 1700;
+
+/** Stick at or below this value counts as zero throttle. */
+static constexpr uint16_t THROTTLE_IDLE_US = 1050;
+
+/** Pulse sent while braking. Raise towards 1500 for a softer brake. */
+static constexpr uint16_t BRAKE_PULSE_US = SERVO_PULSE_MIN_US;
+
+/** Pulse at full stick in R. Raise towards 1500 to limit reverse speed. */
+static constexpr uint16_t REVERSE_FULL_US = SERVO_PULSE_MIN_US;
+
+/** Forward pulse above neutral at which the ESC is assumed to be driving. */
+static constexpr uint16_t ESC_FORWARD_MARGIN_US = 60;
+
+/**
+ * Forward-to-reverse sequence: brake tap, then neutral, then reverse.
+ * Increase the times if the ESC brakes instead of reversing in R.
+ */
+static constexpr uint16_t REVERSE_TAP_US     = 1250;
+static constexpr uint32_t REVERSE_TAP_MS     = 200;
+static constexpr uint32_t REVERSE_NEUTRAL_MS = 200;
 
 // ============================================================
 //  Future extension hooks (compile-time feature flags)
