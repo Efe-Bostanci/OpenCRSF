@@ -1,0 +1,237 @@
+/**
+ * @file OpenCRSF.ino
+ * @brief OpenCRSF — CRSF (ExpressLRS) to PWM converter for ESP32-C3 SuperMini.
+ *
+ * ╔═══════════════════════════════════════════════════════════╗
+ * ║                      OpenCRSF                            ║
+ * ║      CRSF / ExpressLRS → 6-channel PWM Servo Output      ║
+ * ║                ESP32-C3 SuperMini                         ║
+ * ╚═══════════════════════════════════════════════════════════╝
+ *
+ * This is the top-level sketch.  It owns the three subsystem objects
+ * (parser, servo manager, failsafe manager) and the main loop that wires
+ * them together.  No protocol logic, servo maths, or failsafe decisions
+ * live here — each concern is delegated to its own module.
+ *
+ * Loop execution flow
+ * -------------------
+ *  1. crsf.update()         — drain UART FIFO, advance parser FSM
+ *  2. Check hasNewFrame()   — if true: forward live channel values to servos
+ *                             and notify failsafe manager
+ *  3. failsafe.update()     — evaluate signal timeout, drive LED
+ *  4. If failsafe active    — overwrite servo outputs with safe positions
+ *
+ * The loop is entirely non-blocking.  millis() is used for all timing.
+ *
+ * @project  OpenCRSF
+ * @hardware ESP32-C3 SuperMini
+ * @board    esp32:esp32:esp32c3  (Arduino IDE 2 board manager)
+ * @version  1.0.0
+ * @license  MIT
+ * @author   OpenCRSF contributors
+ */
+
+#include "config.h"
+#include "crsf.h"
+#include "servo.h"
+#include "failsafe.h"
+
+// ============================================================
+//  Subsystem objects
+// ============================================================
+
+/** CRSF frame parser — reads from UART1 at 420 000 baud. */
+static CrsfParser  g_crsf;
+
+/** Servo PWM manager — drives 6 outputs via LEDC at 50 Hz. */
+static ServoManager g_servo;
+
+/** Failsafe and LED state machine. */
+static FailsafeManager g_failsafe;
+
+// ============================================================
+//  Diagnostic serial (optional — USB CDC on ESP32-C3)
+// ============================================================
+
+/**
+ * @brief Baud rate for the USB CDC diagnostic serial port.
+ *
+ * Used only for boot messages and runtime statistics; disable in
+ * production by setting to 0 if the USB pull-up is unwanted.
+ */
+static constexpr uint32_t DIAG_SERIAL_BAUD = 115200;
+
+/** Interval in milliseconds between diagnostic prints. */
+static constexpr uint32_t DIAG_PRINT_INTERVAL_MS = 2000;
+
+/** Timestamp of the last diagnostic print. */
+static uint32_t g_lastDiagMs = 0;
+
+// ============================================================
+//  Forward declarations
+// ============================================================
+
+/**
+ * @brief Apply live CRSF channel values to servo outputs.
+ *
+ * Reads each of the SERVO_CHANNEL_COUNT outputs from the CRSF parser
+ * using the channel mapping defined in CHANNEL_MAP[], converts to µs,
+ * and calls servo.setChannel().
+ */
+static void applyLiveChannels();
+
+/**
+ * @brief Apply failsafe positions to all servo outputs.
+ *
+ * Overrides live channel values with the safe positions defined in
+ * config.h.  CH3 (index 2) receives the throttle failsafe position;
+ * all other channels receive the steering / neutral position.
+ */
+static void applyFailsafeChannels();
+
+/**
+ * @brief Print a brief runtime diagnostic snapshot to Serial.
+ *
+ * Called every DIAG_PRINT_INTERVAL_MS milliseconds.  Output is
+ * human-readable and suitable for Arduino Serial Monitor at 115 200 baud.
+ */
+static void printDiagnostics();
+
+// ============================================================
+//  setup()
+// ============================================================
+
+void setup()
+{
+    // Diagnostic UART (USB CDC) — available on ESP32-C3 via Serial.
+    Serial.begin(DIAG_SERIAL_BAUD);
+    // Short non-blocking wait for the USB enumeration to settle.
+    // We use millis() to avoid delay().
+    const uint32_t bootStart = millis();
+    while (!Serial && (millis() - bootStart < 1500u)) {
+        // Yield to the RTOS while waiting for CDC host.
+    }
+
+    Serial.println(F(""));
+    Serial.println(F("╔══════════════════════════════╗"));
+    Serial.println(F("║       OpenCRSF v1.0.0        ║"));
+    Serial.println(F("║  CRSF → PWM  ESP32-C3        ║"));
+    Serial.println(F("╚══════════════════════════════╝"));
+    Serial.printf ("  CRSF UART : GPIO%d (RX) / GPIO%d (TX) @ %lu baud\r\n",
+                   PIN_CRSF_RX, PIN_CRSF_TX, (unsigned long)CRSF_BAUD);
+    Serial.printf ("  Servo CH  : %d channels @ %d Hz\r\n",
+                   SERVO_CHANNEL_COUNT, SERVO_FREQ_HZ);
+    Serial.printf ("  Failsafe  : %d ms timeout\r\n", CRSF_TIMEOUT_MS);
+    Serial.println(F(""));
+
+    // Initialise subsystems in dependency order.
+    g_failsafe.begin();   // LED and state machine first (visual feedback during boot)
+    g_servo.begin();      // LEDC PWM — parks all outputs at neutral
+    g_crsf.begin();       // UART1 at 420 000 baud
+
+    g_lastDiagMs = millis();
+
+    Serial.println(F("[OpenCRSF] Boot complete — waiting for receiver..."));
+}
+
+// ============================================================
+//  loop()
+// ============================================================
+
+void loop()
+{
+    // ----------------------------------------------------------
+    //  Step 1: Drain UART FIFO and advance the CRSF parser.
+    // ----------------------------------------------------------
+    g_crsf.update();
+
+    // ----------------------------------------------------------
+    //  Step 2: Handle a newly decoded RC frame.
+    // ----------------------------------------------------------
+    if (g_crsf.hasNewFrame()) {
+        // Notify the failsafe manager that the link is alive.
+        g_failsafe.onFrameReceived();
+
+        // Apply live channel values — failsafe will override below if needed.
+        applyLiveChannels();
+    }
+
+    // ----------------------------------------------------------
+    //  Step 3: Update failsafe state machine and LED.
+    // ----------------------------------------------------------
+    g_failsafe.update();
+
+    // ----------------------------------------------------------
+    //  Step 4: Override servo outputs when in failsafe.
+    // ----------------------------------------------------------
+    if (g_failsafe.isFailsafe() || g_failsafe.isNoSignal()) {
+        applyFailsafeChannels();
+    }
+
+    // ----------------------------------------------------------
+    //  Step 5: Periodic diagnostics (optional, non-blocking).
+    // ----------------------------------------------------------
+    if ((millis() - g_lastDiagMs) >= DIAG_PRINT_INTERVAL_MS) {
+        g_lastDiagMs = millis();
+        printDiagnostics();
+    }
+}
+
+// ============================================================
+//  applyLiveChannels()
+// ============================================================
+
+static void applyLiveChannels()
+{
+    for (uint8_t i = 0; i < SERVO_CHANNEL_COUNT; ++i) {
+        // CHANNEL_MAP translates servo output index → CRSF channel index.
+        const uint8_t  crsfCh = CHANNEL_MAP[i];
+        const uint16_t us     = g_crsf.getChannelUs(crsfCh);
+        g_servo.setChannel(i, us);
+    }
+}
+
+// ============================================================
+//  applyFailsafeChannels()
+// ============================================================
+
+static void applyFailsafeChannels()
+{
+    for (uint8_t i = 0; i < SERVO_CHANNEL_COUNT; ++i) {
+        // Channel index 2 = CH3 = throttle.  All others are control surfaces.
+        const uint16_t us = (i == 2u)
+            ? FailsafeManager::failsafeThrottleUs()
+            : FailsafeManager::failsafeSteeringUs();
+
+        g_servo.setChannel(i, us);
+    }
+}
+
+// ============================================================
+//  printDiagnostics()
+// ============================================================
+
+static void printDiagnostics()
+{
+    const char* stateStr = "UNKNOWN";
+    switch (g_failsafe.linkState()) {
+        case LinkState::NO_SIGNAL:  stateStr = "NO_SIGNAL";  break;
+        case LinkState::CONNECTED:  stateStr = "CONNECTED";  break;
+        case LinkState::FAILSAFE:   stateStr = "FAILSAFE";   break;
+    }
+
+    Serial.printf("[Diag] State=%-10s | Frames=%lu | CRCerr=%lu | LostMs=%lu\r\n",
+                  stateStr,
+                  (unsigned long)g_crsf.frameCount(),
+                  (unsigned long)g_crsf.crcErrorCount(),
+                  (unsigned long)g_crsf.msSinceLastFrame());
+
+    // Print all six servo output values.
+    Serial.print(F("       Servos: "));
+    for (uint8_t i = 0; i < SERVO_CHANNEL_COUNT; ++i) {
+        Serial.printf("CH%d=%4uus", i + 1, g_servo.getChannel(i));
+        if (i < SERVO_CHANNEL_COUNT - 1u) Serial.print(F("  "));
+    }
+    Serial.println();
+}
+
