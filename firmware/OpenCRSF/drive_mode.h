@@ -10,6 +10,8 @@
  *   Gear R : stick 0…100 %  →  1500…1000 µs  (reverse)
  *   Brake  : brake pulse in D, neutral in P and R
  *
+ * R stays in neutral for REVERSE_DELAY_MS after the last forward throttle.
+ *
  * "Forward / brake / reverse" ESCs treat the first pulse below neutral after
  * driving forward as a brake, and the next one as reverse.  This class tracks
  * that so that R really reverses, and the brake never starts reverse.
@@ -66,6 +68,10 @@ private:
     ReverseStep _step       = ReverseStep::IDLE;
     uint32_t    _stepMs     = 0;
     bool        _locked     = true;   ///< Throttle blocked until the stick is lowered.
-    bool        _braking    = false;  ///< Brake pulse is being held.
+    bool        _braking    = false;  ///< Brake button is held and the ESC is braking.
+    bool        _brakeHold  = false;  ///< Light brake kept so the brake can be repeated.
+    uint32_t    _holdMs     = 0;      ///< Time the brake button was released.
+    bool        _drove      = false;  ///< Forward throttle used; R must wait first.
+    uint32_t    _droveMs    = 0;      ///< Time of the last forward throttle.
     bool        _escForward = false;  ///< ESC last ran forward: next low pulse brakes.
 };

@@ -2,7 +2,7 @@
 
 [English](user-guide.md) · **Türkçe**
 
-Bu kılavuz, OpenCRSF v2.0.0 yazılımını RadioMaster Pocket (EdgeTX) ve
+Bu kılavuz, OpenCRSF v2.1.0 yazılımını RadioMaster Pocket (EdgeTX) ve
 "ileri / fren / geri" çalışan bir araba ESC'si ile kullanmak içindir.
 
 > **İlk denemeyi tekerlekler havadayken yap.** v2 sürüş mantığı bilgisayarda test
@@ -53,21 +53,31 @@ D ile R ters çıkarsa CH7'nin `Weight` değerini `-100` yap.
 2. Durum LED'i sabit yanmalı. P'deyken joystick'i oynat: motor dönmemeli.
 3. Joystick'i en aşağı al, SB'yi **D** yap, hafif gaz ver: tekerlekler ileri dönmeli.
 4. **SE**'ye basılı tut: tekerlekler durmalı.
-5. Joystick'i en aşağı al, SB'yi **R** yap, hafif gaz ver: kısa bir fren ve
-   beklemeden (yaklaşık 0,4 sn) sonra tekerlekler geri dönmeli.
+5. Joystick'i en aşağı al, SB'yi **R** yap, hafif gaz ver: son ileri gazdan
+   en az 1,5 saniye sonra kısa bir fren ve bekleme (yaklaşık 0,4 sn) olur, ardından
+   tekerlekler geri dönmeli.
+6. **D**'de hafif gaz ver, SE'ye bas, bırak ve 1 saniye içinde yeniden bas: tekerlekler
+   geri dönmemeli. Dönerse `BRAKE_REPEAT_MS` değerini 0 yap.
+7. **D**'de hafif gaz verirken kumandayı kapat: motor yaklaşık yarım saniyede boşa
+   geçmeli. Geçmezse arabayı yere koyma.
 
 ## Sürüş
 
 - **Vites değiştirme:** Önce joystick'i en aşağı al. Gaz açıkken vites değiştirirsen
   motor boşta kalır ve joystick en aşağı inene kadar çalışmaz. R'ye geçmeden önce
   arabayı durdur.
-- **Fren:** Araba durana kadar SE'yi **basılı tut**. Bırakıp yeniden basarsan ikinci
-  basış fren yapmaz, çünkü ESC ikinci sinyali geri vites olarak algılayabilir. Fren,
-  yeniden ileri gaz verince tekrar kullanılabilir olur.
+- **Geri vites koruması:** R, son ileri gazdan sonra 1,5 saniye boyunca çalışmaz ve geri
+  hız yarıya sınırlıdır. Kart hızı ölçemez; süre dolunca araba hâlâ kayıyor olabilir.
+- **Fren:** Araba durana kadar SE'yi **basılı tut**. Bıraktıktan sonra 1 saniye hafif
+  fren sürer; bu sırada yeniden basarsan tekrar tam fren yapar. 1 saniye geçtikten sonra
+  basmak fren yapmaz, çünkü ESC bunu geri vites olarak algılayabilir. Fren, yeniden
+  ileri gaz verince tekrar kullanılabilir olur.
 - **R'de fren:** SE yalnızca motoru boşa alır, araba serbestçe yavaşlar.
 - **P park freni değildir.** Motor boştadır, araba yokuşta kayabilir.
 - **Sinyal kaybı:** 0,5 saniye sinyal gelmezse motor boşa alınır, servolar ortalanır.
   Sinyal dönünce sürmek için joystick'i bir kez en aşağı indirmek gerekir.
+- **Yazılım donarsa:** Kart yaklaşık 1 saniye sonra kendini yeniden başlatır. Yeniden
+  sürmek için joystick'i en aşağı indirmek gerekir.
 
 ## Sorun giderme
 
@@ -78,7 +88,8 @@ D ile R ters çıkarsa CH7'nin `Weight` değerini `-100` yap.
 | R'de geri gitmek yerine fren yapıyor | Joystick'i indirip tekrar ver. Sürekli oluyorsa `REVERSE_TAP_MS` ve `REVERSE_NEUTRAL_MS` değerlerini 400 yap |
 | R'de hiç geri gitmiyor | ESC'nin geri vitesinin açık olduğunu ESC kılavuzundan kontrol et |
 | Fren çok sert | `BRAKE_PULSE_US` değerini 1500'e yaklaştır (örneğin 1200) |
-| Geri çok hızlı | `REVERSE_FULL_US` değerini 1500'e yaklaştır (örneğin 1250) |
+| Fren bırakılınca araba hafifçe frenlemeye devam ediyor | Normaldir, 1 saniye sürer. İstemezsen `BRAKE_REPEAT_MS` değerini 0 yap |
+| Geri çok hızlı / yavaş | `REVERSE_FULL_US`: 1500'e yaklaştıkça yavaşlar, 1000'de tam hız olur |
 | Alıcı bağlanmıyor (LED yavaş yanıp sönüyor) | Alıcıyı kumandayla yeniden eşleştir (bind); iki tarafın ELRS ana sürümü aynı olmalı |
 
 Ayarların tamamı `firmware/OpenCRSF/config.h` dosyasındadır.

@@ -48,7 +48,7 @@ car-style controls: a D / P / R gear switch and a brake button.
 
 | Part | Version | Status |
 |---|---|---|
-| Firmware | [2.0.0](CHANGELOG.md) | Builds and passes PC tests; drive mode not yet confirmed on a car |
+| Firmware | [2.1.0](CHANGELOG.md) | Builds and passes PC tests; drive mode not yet confirmed on a car |
 | Hardware V1 | 1.0 | Built and tested |
 | Hardware V2 | 2.1 | Manufactured, assembled and working |
 | Hardware V3 | – | Planned: buck-regulated electronics rail |

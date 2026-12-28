@@ -1,6 +1,6 @@
 # Firmware
 
-Current version: **2.0.0** ([changelog](../CHANGELOG.md)). It runs on V1 and V2 hardware.
+Current version: **2.1.0** ([changelog](../CHANGELOG.md)). It runs on V1 and V2 hardware.
 
 ## Build and upload
 

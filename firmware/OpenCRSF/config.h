@@ -122,6 +122,12 @@ static constexpr uint16_t FAILSAFE_THROTTLE_US = SERVO_PULSE_MID_US;
  */
 static constexpr uint16_t FAILSAFE_STEERING_US = SERVO_PULSE_MID_US;
 
+/**
+ * Restart the ESP32 if the main loop stops for this long. The PWM hardware
+ * keeps repeating the last throttle pulse on its own if the code freezes.
+ */
+static constexpr uint32_t WATCHDOG_TIMEOUT_MS = 1000;
+
 // ============================================================
 //  Mapping: CRSF input → ELRS/servo channel assignments
 // ============================================================
@@ -168,8 +174,26 @@ static constexpr uint16_t THROTTLE_IDLE_US = 1050;
 /** Pulse sent while braking. Raise towards 1500 for a softer brake. */
 static constexpr uint16_t BRAKE_PULSE_US = SERVO_PULSE_MIN_US;
 
-/** Pulse at full stick in R. Raise towards 1500 to limit reverse speed. */
-static constexpr uint16_t REVERSE_FULL_US = SERVO_PULSE_MIN_US;
+/**
+ * After the brake is released, this light brake pulse is held for
+ * BRAKE_REPEAT_MS. The ESC never sees neutral in that time, so pressing the
+ * brake again brakes instead of starting reverse. The pulse must be outside
+ * the ESC's neutral dead band. BRAKE_REPEAT_MS = 0 turns this off.
+ */
+static constexpr uint16_t BRAKE_HOLD_US   = 1400;
+static constexpr uint32_t BRAKE_REPEAT_MS = 1000;
+
+/**
+ * Pulse at full stick in R: 1250 = half reverse.
+ * Lower towards 1000 for faster reverse, raise towards 1500 for slower.
+ */
+static constexpr uint16_t REVERSE_FULL_US = 1250;
+
+/**
+ * R stays in neutral until this long after the last forward throttle.
+ * There is no speed sensor, so this does not prove that the car has stopped.
+ */
+static constexpr uint32_t REVERSE_DELAY_MS = 1500;
 
 /** Forward pulse above neutral at which the ESC is assumed to be driving. */
 static constexpr uint16_t ESC_FORWARD_MARGIN_US = 60;

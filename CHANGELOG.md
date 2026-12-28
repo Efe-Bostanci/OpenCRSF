@@ -2,6 +2,24 @@
 
 Firmware versions are independent of hardware revisions.
 
+## [2.1.0] - 2026-12-28
+
+### Added
+
+- Watchdog: the ESP32 restarts if the main loop freezes for 1 second.
+- R stays in neutral until 1.5 s after the last forward throttle (`REVERSE_DELAY_MS`).
+- The brake can be pressed again within 1 s of releasing it. A light brake pulse is held
+  in between (`BRAKE_HOLD_US`, `BRAKE_REPEAT_MS`).
+
+### Changed
+
+- Reverse is limited to half by default (`REVERSE_FULL_US` 1000 → 1250).
+
+### Fixed
+
+- A computer that stopped reading the USB serial port could block the main loop, and the
+  failsafe with it, for seconds. Diagnostics are now dropped instead.
+
 ## [2.0.0] - 2026-12-27
 
 ### Added
@@ -27,5 +45,6 @@ Firmware versions are independent of hardware revisions.
 
 - CRSF parser, six 50 Hz PWM outputs, failsafe, status LED and serial diagnostics.
 
+[2.1.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/tree/v1.0.0

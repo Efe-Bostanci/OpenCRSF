@@ -11,5 +11,5 @@ g++ -std=c++17 -Wall -Wextra -Itests/stubs -Ifirmware/OpenCRSF \
 ```
 
 They cover the gears, brake, throttle lock, reverse sequence, frame decoding and
-corrupted frames. One test sends 300,000 random inputs to a simple ESC model and checks
-that the car never reverses in D or P. They do not replace a test on the real ESC.
+corrupted frames. One test sends random inputs (2 × 300,000) to a simple ESC model, with and
+without a neutral dead band, and checks that the car never reverses in D or P. They do not replace a test on the real ESC.

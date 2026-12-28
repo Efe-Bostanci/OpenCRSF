@@ -28,6 +28,12 @@ struct Car {
         now += 10;
         return mode.update(stick, gear, brake ? 2000 : 1000, now);
     }
+
+    /** Lets time pass with the stick lowered. */
+    void wait(uint32_t ms, uint16_t gear)
+    {
+        for (uint32_t t = 0; t < ms; t += 10) { frame(LOW_STICK, gear); }
+    }
 };
 
 static int testForward()
@@ -75,8 +81,8 @@ static int testReverseFromStandstill()
 {
     Car car;
     car.frame(LOW_STICK, R);
-    CHECK(car.frame(1525, R) == 1250);
-    CHECK(car.frame(FULL, R) == 1000);
+    CHECK(car.frame(1525, R) == (1500 + REVERSE_FULL_US) / 2);
+    CHECK(car.frame(FULL, R) == REVERSE_FULL_US);
     CHECK(car.frame(LOW_STICK, R) == 1500);
     return 0;
 }
@@ -87,7 +93,7 @@ static int testReverseAfterForward()
     car.frame(LOW_STICK, D);
     car.frame(FULL, D);
     car.frame(LOW_STICK, D);
-    car.frame(LOW_STICK, P);
+    car.wait(REVERSE_DELAY_MS, P);
     CHECK(car.frame(LOW_STICK, R) == 1500);      // shifting alone moves nothing
 
     uint32_t tapMs = 0, neutralMs = 0;
@@ -96,10 +102,54 @@ static int testReverseAfterForward()
     while (us == 1500 && neutralMs < 5000) { neutralMs += 10; us = car.frame(FULL, R); }
     CHECK(tapMs == REVERSE_TAP_MS);
     CHECK(neutralMs == REVERSE_NEUTRAL_MS);
-    CHECK(us == 1000);
+    CHECK(us == REVERSE_FULL_US);
 
     car.frame(LOW_STICK, R);
-    CHECK(car.frame(FULL, R) == 1000);           // no second tap
+    CHECK(car.frame(FULL, R) == REVERSE_FULL_US); // no second tap
+    return 0;
+}
+
+static int testReverseWaitsAfterForward()
+{
+    for (int braked = 0; braked < 2; ++braked) {
+        Car car;
+        car.frame(LOW_STICK, D);
+        car.frame(FULL, D);
+        const uint32_t droveMs = car.now;
+        if (braked) { car.frame(LOW_STICK, D, true); }
+        car.frame(LOW_STICK, R);
+        while (car.now + 10 - droveMs < REVERSE_DELAY_MS) {
+            CHECK(car.frame(FULL, R) == 1500);
+        }
+        CHECK(car.frame(FULL, R) < 1500);
+    }
+    return 0;
+}
+
+static int testBrakeCanBeRepeated()
+{
+    Car car;
+    car.frame(LOW_STICK, D);
+    car.frame(FULL, D);
+    for (int press = 0; press < 5; ++press) {
+        CHECK(car.frame(LOW_STICK, D, true) == BRAKE_PULSE_US);
+        for (uint32_t t = 0; t < BRAKE_REPEAT_MS; t += 10) {
+            CHECK(car.frame(LOW_STICK, D) == BRAKE_HOLD_US);  // never neutral
+        }
+    }
+    CHECK(car.frame(LOW_STICK, D) == 1500);        // hold ended
+    CHECK(car.frame(LOW_STICK, D, true) == 1500);  // pressing now could reverse
+
+    car.frame(LOW_STICK, D);
+    car.frame(FULL, D);
+    car.frame(LOW_STICK, D, true);
+    car.frame(LOW_STICK, D);
+    CHECK(car.frame(FULL, D) == 2000);             // throttle ends the hold
+    car.frame(LOW_STICK, D, true);
+    car.frame(LOW_STICK, D);
+    CHECK(car.frame(LOW_STICK, P) == 1500);        // so does P
+    car.frame(LOW_STICK, D);
+    CHECK(car.frame(LOW_STICK, D, true) == 1500);
     return 0;
 }
 
@@ -113,20 +163,21 @@ static int testBrake()
     for (int i = 0; i < 500; ++i) {
         CHECK(car.frame(FULL, D, true) == 1000);   // brake beats the throttle
     }
-    CHECK(car.frame(FULL, D) == 1500);             // released with the throttle open
-    CHECK(car.frame(FULL, D, true) == 1500);       // second press must not reverse
+    for (int i = 0; i < 500; ++i) {
+        CHECK(car.frame(FULL, D) <= 1500);         // released with the throttle open
+    }
     car.frame(LOW_STICK, D);
     car.frame(FULL, D);
     CHECK(car.frame(LOW_STICK, D, true) == 1000);  // works again after driving
 
-    car.frame(LOW_STICK, R);
-    car.frame(FULL, R);
+    car.wait(REVERSE_DELAY_MS, R);
+    CHECK(car.frame(FULL, R) < 1500);
     CHECK(car.frame(FULL, R, true) == 1500);       // reverse: motor off
     return 0;
 }
 
 // Random input against a model of a forward/brake/reverse ESC.
-static int testNeverReversesInDriveOrPark()
+static int neverReversesInDriveOrPark(uint16_t deadBandUs)
 {
     Car car;
     uint32_t seed = 12345;
@@ -149,13 +200,19 @@ static int testNeverReversesInDriveOrPark()
         if (gear == R) { CHECK(us <= 1500); }
 
         if (us >= 1500 + ESC_FORWARD_MARGIN_US) { escForward = true; escBraked = false; }
-        else if (us < 1500) {
+        else if (us < 1500 - deadBandUs) {
             if (escForward) { escForward = false; escBraked = true; }
             else if (!escBraked) { ++reverseFrames; CHECK(gear == R); }
         } else { escBraked = false; }
     }
     CHECK(reverseFrames > 1000);
     return 0;
+}
+
+static int testNeverReversesInDriveOrPark()
+{
+    if (const int line = neverReversesInDriveOrPark(0)) { return line; }
+    return neverReversesInDriveOrPark(80);
 }
 
 static void feed(CrsfParser& parser, const uint8_t* data, size_t length)
@@ -209,7 +266,8 @@ extern "C" int run_tests()
 {
     int (*const tests[])() = {
         testForward, testParkIgnoresEverything, testLockedUntilStickIsLowered,
-        testReverseFromStandstill, testReverseAfterForward, testBrake,
+        testReverseFromStandstill, testReverseAfterForward, testReverseWaitsAfterForward,
+        testBrake, testBrakeCanBeRepeated,
         testNeverReversesInDriveOrPark, testParser,
     };
     for (auto test : tests) {

@@ -12,10 +12,15 @@ uint16_t DriveMode::update(uint16_t stickUs, uint16_t gearUs, uint16_t brakeUs, 
 {
     const Gear requested = decodeGear(gearUs);
     if (requested != _gear) {
-        _gear    = requested;
-        _locked  = true;
-        _braking = false;
-        _step    = ReverseStep::IDLE;
+        _gear      = requested;
+        _locked    = true;
+        _braking   = false;
+        _brakeHold = false;
+        _step      = ReverseStep::IDLE;
+    }
+
+    if (_drove && nowMs - _droveMs >= REVERSE_DELAY_MS) {
+        _drove = false;
     }
 
     const bool stickIdle = stickUs <= THROTTLE_IDLE_US;
@@ -33,27 +38,40 @@ uint16_t DriveMode::update(uint16_t stickUs, uint16_t gearUs, uint16_t brakeUs, 
         _locked = true;
         _step   = ReverseStep::IDLE;
 
-        // Only the first low pulse after driving forward brakes. A second one
-        // would start reverse, so it is not sent until the car drives again.
-        if (_gear == Gear::DRIVE && (_braking || _escForward)) {
+        // Only the first low pulse after driving forward brakes. One sent after
+        // neutral would start reverse, so once the hold below has ended the
+        // brake stays off until the car drives again.
+        if (_gear == Gear::DRIVE && (_braking || _brakeHold || _escForward)) {
             _braking    = true;
+            _brakeHold  = false;
             _escForward = false;
             return BRAKE_PULSE_US;
         }
         return SERVO_PULSE_MID_US;
     }
-    _braking = false;
+    if (_braking) {
+        _braking   = false;
+        _brakeHold = true;
+        _holdMs    = nowMs;
+    }
 
     if (_locked || stickIdle) {
         _step = ReverseStep::IDLE;
+        if (_brakeHold && nowMs - _holdMs < BRAKE_REPEAT_MS) {
+            return BRAKE_HOLD_US > BRAKE_PULSE_US ? BRAKE_HOLD_US : BRAKE_PULSE_US;
+        }
+        _brakeHold = false;
         return SERVO_PULSE_MID_US;
     }
+    _brakeHold = false;
 
     if (_gear == Gear::REVERSE) {
         return reversePulse(stickUs, nowMs);
     }
 
     const uint16_t pulseUs = scaleStick(stickUs, SERVO_PULSE_MAX_US);
+    _drove   = true;
+    _droveMs = nowMs;
     if (pulseUs >= SERVO_PULSE_MID_US + ESC_FORWARD_MARGIN_US) {
         _escForward = true;
     }
@@ -62,9 +80,10 @@ uint16_t DriveMode::update(uint16_t stickUs, uint16_t gearUs, uint16_t brakeUs, 
 
 void DriveMode::onLinkLost()
 {
-    _locked  = true;
-    _braking = false;
-    _step    = ReverseStep::IDLE;
+    _locked    = true;
+    _braking   = false;
+    _brakeHold = false;
+    _step      = ReverseStep::IDLE;
 }
 
 Gear DriveMode::decodeGear(uint16_t gearUs)
@@ -88,6 +107,7 @@ uint16_t DriveMode::scaleStick(uint16_t stickUs, uint16_t fullUs)
 uint16_t DriveMode::reversePulse(uint16_t stickUs, uint32_t nowMs)
 {
     if (_step == ReverseStep::IDLE) {
+        if (_drove) { return SERVO_PULSE_MID_US; }
         _step       = _escForward ? ReverseStep::BRAKE_TAP : ReverseStep::ACTIVE;
         _stepMs     = nowMs;
         _escForward = false;

@@ -26,11 +26,13 @@
  * @project  OpenCRSF
  * @hardware ESP32-C3 SuperMini
  * @board    esp32:esp32:esp32c3  (Arduino IDE 2 board manager)
- * @version  2.0.0
+ * @version  2.1.0
  * @license  MIT
  * @author   OpenCRSF contributors
  */
 
+#include <esp_system.h>
+#include <esp_task_wdt.h>
 #include "config.h"
 #include "crsf.h"
 #include "servo.h"
@@ -101,6 +103,9 @@ static void applyFailsafeChannels();
  */
 static void printDiagnostics();
 
+/** @brief Restart the chip if loop() stops running for WATCHDOG_TIMEOUT_MS. */
+static void startWatchdog();
+
 // ============================================================
 //  setup()
 // ============================================================
@@ -114,6 +119,9 @@ void setup()
     g_crsf.begin();       // UART1 at 420 000 baud
 
     // Diagnostic UART (USB CDC) — available on ESP32-C3 via Serial.
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+    Serial.setTxBufferSize(1024);
+#endif
     Serial.begin(DIAG_SERIAL_BAUD);
     // Short non-blocking wait for the USB enumeration to settle.
     // We use millis() to avoid delay().
@@ -124,7 +132,7 @@ void setup()
 
     Serial.println(F(""));
     Serial.println(F("╔══════════════════════════════╗"));
-    Serial.println(F("║       OpenCRSF v2.0.0        ║"));
+    Serial.println(F("║       OpenCRSF v2.1.0        ║"));
     Serial.println(F("║  CRSF → PWM  ESP32-C3        ║"));
     Serial.println(F("╚══════════════════════════════╝"));
     Serial.printf ("  CRSF UART : GPIO%d (RX) / GPIO%d (TX) @ %lu baud\r\n",
@@ -134,9 +142,42 @@ void setup()
     Serial.printf ("  Failsafe  : %lu ms timeout\r\n", (unsigned long)CRSF_TIMEOUT_MS);
     Serial.println(F(""));
 
+    if (esp_reset_reason() == ESP_RST_TASK_WDT) {
+        Serial.println(F("[OpenCRSF] WARNING: restarted by the watchdog"));
+    }
+
     g_lastDiagMs = millis();
 
     Serial.println(F("[OpenCRSF] Boot complete — waiting for receiver..."));
+
+#if ARDUINO_USB_CDC_ON_BOOT && ARDUINO_USB_MODE
+    // Drop diagnostics instead of waiting for the computer. A stalled serial
+    // monitor could otherwise block loop(), and the failsafe with it.
+    Serial.setTxTimeoutMs(0);
+#endif
+    startWatchdog();
+}
+
+// ============================================================
+//  startWatchdog()
+// ============================================================
+
+static void startWatchdog()
+{
+    const esp_task_wdt_config_t config = {
+        .timeout_ms     = WATCHDOG_TIMEOUT_MS,
+        .idle_core_mask = 0,
+        .trigger_panic  = true,
+    };
+    esp_err_t err = esp_task_wdt_reconfigure(&config);
+    if (err == ESP_ERR_INVALID_STATE) {
+        err = esp_task_wdt_init(&config);
+    }
+    enableLoopWDT();   // the Arduino core feeds it before every loop() call
+
+    if (err != ESP_OK || esp_task_wdt_status(nullptr) != ESP_OK) {
+        Serial.println(F("[OpenCRSF] ERROR: watchdog is not running"));
+    }
 }
 
 // ============================================================

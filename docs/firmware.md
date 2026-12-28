@@ -30,16 +30,18 @@ normally stays centred, which selects P.
 
 ## Drive mode
 
-The ESC neutral is 1500 µs. In D the stick maps to 1500…2000 µs, in R to 1500…1000 µs.
+The ESC neutral is 1500 µs. In D the stick maps to 1500…2000 µs, in R to 1500…1250 µs.
 P always outputs 1500 µs.
 
 A "forward / brake / reverse" ESC treats the first pulse below neutral after driving
 forward as a brake, and the next one as reverse. The firmware handles this in two places:
 
-- **Reverse after forward:** the first throttle input in R sends a brake tap (1250 µs,
+- **Reverse after forward:** R stays in neutral until 1.5 s after the last forward
+  throttle. The first throttle input in R sends a brake tap (1250 µs,
   200 ms), then neutral (200 ms), then the reverse pulse.
 - **Brake:** only one brake pulse is sent after each forward drive. It lasts as long as
-  the button is held.
+  the button is held. After release a light brake pulse (1400 µs) is kept for 1 s. The
+  ESC does not see neutral in that time, so the brake can be pressed again.
 
 The board has no speed sensor. If the car is still rolling when R is used, the ESC may
 brake instead of reversing until the stick is lowered and raised again.
@@ -55,9 +57,12 @@ Lowering the stick unlocks it.
 | `GEAR_CRSF_CHANNEL`, `BRAKE_CRSF_CHANNEL` | 6, 7 | Zero-based channels (CH7, CH8) |
 | `GEAR_SWITCH_INVERTED` | `false` | Swaps D and R |
 | `BRAKE_PULSE_US` | 1000 | Brake strength |
-| `REVERSE_FULL_US` | 1000 | Reverse speed limit |
+| `BRAKE_HOLD_US`, `BRAKE_REPEAT_MS` | 1400, 1000 | Light brake that allows a repeated press; 0 ms turns it off |
+| `REVERSE_FULL_US` | 1250 | Reverse speed limit (1000 = full) |
+| `REVERSE_DELAY_MS` | 1500 | Wait between forward throttle and reverse |
 | `REVERSE_TAP_US`, `REVERSE_TAP_MS`, `REVERSE_NEUTRAL_MS` | 1250, 200, 200 | Reverse sequence |
 | `CRSF_TIMEOUT_MS` | 500 | Failsafe delay |
+| `WATCHDOG_TIMEOUT_MS` | 1000 | Restart delay if the main loop freezes |
 
 ## Failsafe and status LED
 
@@ -71,7 +76,14 @@ using the board in an aircraft.
 | Solid | Connected |
 | Fast blink | Signal lost |
 
+## Watchdog
+
+The PWM hardware repeats the last pulse even if the code freezes. The ESP32 task watchdog
+therefore restarts the chip when the main loop stops for 1 second. The throttle is locked
+after the restart, and the serial port reports that the watchdog caused it.
+
 ## Diagnostics
 
 The USB serial port prints the link state, frame and CRC counters, gear and output pulses
-every 2 seconds at 115200 baud.
+every 2 seconds at 115200 baud. Text is dropped if the computer does not read it, so
+diagnostics cannot delay the main loop.
