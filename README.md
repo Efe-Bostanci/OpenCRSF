@@ -21,6 +21,7 @@ car-style controls: a D / P / R gear switch and a brake button.
 - Failsafe after 500 ms without a signal
 - Status LED and USB serial diagnostics
 - Automated tests and firmware build
+- 3D-printable enclosure for the V2.1 board
 
 ## Quick start
 
@@ -51,6 +52,7 @@ car-style controls: a D / P / R gear switch and a brake button.
 | Firmware | [2.1.0](CHANGELOG.md) | Builds and passes PC tests; drive mode not yet confirmed on a car |
 | Hardware V1 | 1.0 | Built and tested |
 | Hardware V2 | 2.1 | Manufactured, assembled and working |
+| Enclosure | for V2.1 | Printed and fits |
 | Hardware V3 | – | Planned: buck-regulated electronics rail |
 
 Next: confirm the drive mode on the car and publish the V2.1 schematic and production files.
@@ -62,6 +64,7 @@ Next: confirm the drive mode on the car and publish the V2.1 schematic and produ
 | [User guide](docs/user-guide.md) | Radio setup, first test, driving, troubleshooting |
 | [Firmware](docs/firmware.md) | Pins, channels, drive logic, settings |
 | [Hardware](docs/hardware.md) | Revisions, power protection, connections |
+| [Enclosure](hardware/enclosure/README.md) | 3D-print files, print settings, assembly |
 | [Building](firmware/README.md) | Toolchain and source files |
 | [Tests](tests/README.md) | Running the tests on a PC |
 | [Changelog](CHANGELOG.md) | Version history |

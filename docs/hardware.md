@@ -30,6 +30,8 @@ page as a parts list for V2.1.
 Two V2.1 boards have been assembled and tested with different BEC, ESC and servo
 combinations.
 
+A [3D-printed enclosure](../hardware/enclosure/README.md) is available for V2.1.
+
 ## Connections
 
 | Connector | Connect to |
