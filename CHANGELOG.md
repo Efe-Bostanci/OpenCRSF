@@ -56,7 +56,7 @@ Firmware versions are independent of hardware revisions.
 
 - CRSF parser, six 50 Hz PWM outputs, failsafe, status LED and serial diagnostics.
 
-[2.2.0]: https://github.com/Efe-Bostanci/OpenCRSF/tree/main
-[2.1.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v2.0.0...v2.1.0
-[2.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v1.0.0...v2.0.0
+[2.2.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/32fa35f...ccad485
+[2.1.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/16ab8aa...32fa35f
+[2.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v1.0.0...16ab8aa
 [1.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/tree/v1.0.0
