@@ -6,6 +6,8 @@
 #include "crsf.h"
 #include "drive_mode.h"
 
+#include <initializer_list>
+
 uint32_t g_testMillis = 0;
 const uint8_t* g_testRx = nullptr;
 size_t g_testRxLen = 0;
@@ -87,25 +89,27 @@ static int testReverseFromStandstill()
     return 0;
 }
 
+// The sequence runs as soon as R is selected, with the stick lowered or raised.
 static int testReverseAfterForward()
 {
-    Car car;
-    car.frame(LOW_STICK, D);
-    car.frame(FULL, D);
-    car.frame(LOW_STICK, D);
-    car.wait(REVERSE_DELAY_MS, P);
-    CHECK(car.frame(LOW_STICK, R) == 1500);      // shifting alone moves nothing
+    for (const uint16_t stick : {LOW_STICK, FULL}) {
+        Car car;
+        car.frame(LOW_STICK, D);
+        car.frame(FULL, D);
+        car.frame(LOW_STICK, D);
+        car.wait(REVERSE_DELAY_MS, P);
 
-    uint32_t tapMs = 0, neutralMs = 0;
-    uint16_t us = car.frame(FULL, R);
-    while (us == REVERSE_TAP_US) { tapMs += 10; us = car.frame(FULL, R); }
-    while (us == 1500 && neutralMs < 5000) { neutralMs += 10; us = car.frame(FULL, R); }
-    CHECK(tapMs == REVERSE_TAP_MS);
-    CHECK(neutralMs == REVERSE_NEUTRAL_MS);
-    CHECK(us == REVERSE_FULL_US);
+        uint32_t tapMs = 0, neutralMs = 0;
+        uint16_t us = car.frame(LOW_STICK, R);
+        while (us == REVERSE_TAP_US && tapMs < 5000) { tapMs += 10; us = car.frame(stick, R); }
+        while (us == 1500 && neutralMs < REVERSE_NEUTRAL_MS) { neutralMs += 10; us = car.frame(stick, R); }
+        CHECK(tapMs == REVERSE_TAP_MS);
+        CHECK(neutralMs == REVERSE_NEUTRAL_MS);
+        CHECK(us == (stick == FULL ? REVERSE_FULL_US : 1500));
 
-    car.frame(LOW_STICK, R);
-    CHECK(car.frame(FULL, R) == REVERSE_FULL_US); // no second tap
+        for (int i = 0; i < 500; ++i) { CHECK(car.frame(LOW_STICK, R) == 1500); }
+        CHECK(car.frame(FULL, R) == REVERSE_FULL_US);  // one push, no second tap
+    }
     return 0;
 }
 
@@ -202,7 +206,7 @@ static int neverReversesInDriveOrPark(uint16_t deadBandUs)
         if (us >= 1500 + ESC_FORWARD_MARGIN_US) { escForward = true; escBraked = false; }
         else if (us < 1500 - deadBandUs) {
             if (escForward) { escForward = false; escBraked = true; }
-            else if (!escBraked) { ++reverseFrames; CHECK(gear == R); }
+            else if (!escBraked) { ++reverseFrames; CHECK(gear == R && stick > THROTTLE_IDLE_US); }
         } else { escBraked = false; }
     }
     CHECK(reverseFrames > 1000);

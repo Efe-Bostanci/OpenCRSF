@@ -8,6 +8,10 @@ g++ -std=c++17 -Wall -Wextra -Itests/stubs -Ifirmware/OpenCRSF \
     tests/test_firmware.cpp firmware/OpenCRSF/drive_mode.cpp \
     firmware/OpenCRSF/crsf.cpp firmware/OpenCRSF/crc.cpp -o test_firmware
 ./test_firmware
+
+g++ -std=c++17 -Wall -Wextra -Itests/stubs -Ifirmware/OpenCRSF_40A \
+    tests/test_firmware_40a.cpp firmware/OpenCRSF_40A/drive_mode.cpp -o test_firmware_40a
+./test_firmware_40a
 ```
 
 They cover the gears, brake, throttle lock, reverse sequence, frame decoding and

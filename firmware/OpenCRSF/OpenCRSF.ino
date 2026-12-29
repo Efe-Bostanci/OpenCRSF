@@ -26,7 +26,7 @@
  * @project  OpenCRSF
  * @hardware ESP32-C3 SuperMini
  * @board    esp32:esp32:esp32c3  (Arduino IDE 2 board manager)
- * @version  2.1.0
+ * @version  2.2.0
  * @license  MIT
  * @author   OpenCRSF contributors
  */
@@ -132,7 +132,7 @@ void setup()
 
     Serial.println(F(""));
     Serial.println(F("╔══════════════════════════════╗"));
-    Serial.println(F("║       OpenCRSF v2.1.0        ║"));
+    Serial.println(F("║       OpenCRSF v2.2.0        ║"));
     Serial.println(F("║  CRSF → PWM  ESP32-C3        ║"));
     Serial.println(F("╚══════════════════════════════╝"));
     Serial.printf ("  CRSF UART : GPIO%d (RX) / GPIO%d (TX) @ %lu baud\r\n",

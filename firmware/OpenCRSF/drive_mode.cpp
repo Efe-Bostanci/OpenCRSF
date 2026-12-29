@@ -55,6 +55,12 @@ uint16_t DriveMode::update(uint16_t stickUs, uint16_t gearUs, uint16_t brakeUs, 
         _holdMs    = nowMs;
     }
 
+    if (_gear == Gear::REVERSE && !_locked) {
+        // Runs with the stick lowered too, so the ESC is already prepared for
+        // reverse when the throttle is raised.
+        return reversePulse(stickIdle ? THROTTLE_IDLE_US : stickUs, nowMs);
+    }
+
     if (_locked || stickIdle) {
         _step = ReverseStep::IDLE;
         if (_brakeHold && nowMs - _holdMs < BRAKE_REPEAT_MS) {
@@ -64,10 +70,6 @@ uint16_t DriveMode::update(uint16_t stickUs, uint16_t gearUs, uint16_t brakeUs, 
         return SERVO_PULSE_MID_US;
     }
     _brakeHold = false;
-
-    if (_gear == Gear::REVERSE) {
-        return reversePulse(stickUs, nowMs);
-    }
 
     const uint16_t pulseUs = scaleStick(stickUs, SERVO_PULSE_MAX_US);
     _drove   = true;

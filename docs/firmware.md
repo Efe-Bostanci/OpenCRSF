@@ -1,5 +1,8 @@
 # Firmware documentation
 
+This page describes the two-way car ESC version. For ESCs without reverse, see
+[`OpenCRSF_40A`](../firmware/README.md#choose-the-firmware-for-your-esc).
+
 ```text
 ELRS receiver → CRSF, 420000 baud → parser → drive mode (CH3) → 6 × PWM, 50 Hz
                                            → other channels   ↗
@@ -37,8 +40,8 @@ A "forward / brake / reverse" ESC treats the first pulse below neutral after dri
 forward as a brake, and the next one as reverse. The firmware handles this in two places:
 
 - **Reverse after forward:** R stays in neutral until 1.5 s after the last forward
-  throttle. The first throttle input in R sends a brake tap (1250 µs,
-  200 ms), then neutral (200 ms), then the reverse pulse.
+  throttle. It then sends a brake tap (1250 µs, 400 ms) and neutral (400 ms) by itself,
+  with the stick still lowered. After that the throttle drives backward directly.
 - **Brake:** only one brake pulse is sent after each forward drive. It lasts as long as
   the button is held. After release a light brake pulse (1400 µs) is kept for 1 s. The
   ESC does not see neutral in that time, so the brake can be pressed again.
@@ -60,15 +63,15 @@ Lowering the stick unlocks it.
 | `BRAKE_HOLD_US`, `BRAKE_REPEAT_MS` | 1400, 1000 | Light brake that allows a repeated press; 0 ms turns it off |
 | `REVERSE_FULL_US` | 1250 | Reverse speed limit (1000 = full) |
 | `REVERSE_DELAY_MS` | 1500 | Wait between forward throttle and reverse |
-| `REVERSE_TAP_US`, `REVERSE_TAP_MS`, `REVERSE_NEUTRAL_MS` | 1250, 200, 200 | Reverse sequence |
+| `REVERSE_TAP_US`, `REVERSE_TAP_MS`, `REVERSE_NEUTRAL_MS` | 1250, 400, 400 | Reverse sequence |
 | `CRSF_TIMEOUT_MS` | 500 | Failsafe delay |
 | `WATCHDOG_TIMEOUT_MS` | 1000 | Restart delay if the main loop freezes |
 
 ## Failsafe and status LED
 
 After 500 ms without a valid frame, every output goes to 1500 µs. This is neutral for a
-car ESC, but **half throttle for an aircraft ESC**: change `FAILSAFE_THROTTLE_US` before
-using the board in an aircraft.
+car ESC, but **half throttle for a one-way ESC**: use
+[`OpenCRSF_40A`](../firmware/README.md#choose-the-firmware-for-your-esc) with those.
 
 | LED | Meaning |
 |---|---|

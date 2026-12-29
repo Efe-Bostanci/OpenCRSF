@@ -200,11 +200,12 @@ static constexpr uint16_t ESC_FORWARD_MARGIN_US = 60;
 
 /**
  * Forward-to-reverse sequence: brake tap, then neutral, then reverse.
+ * It starts when R is selected, before the throttle is raised.
  * Increase the times if the ESC brakes instead of reversing in R.
  */
 static constexpr uint16_t REVERSE_TAP_US     = 1250;
-static constexpr uint32_t REVERSE_TAP_MS     = 200;
-static constexpr uint32_t REVERSE_NEUTRAL_MS = 200;
+static constexpr uint32_t REVERSE_TAP_MS     = 400;
+static constexpr uint32_t REVERSE_NEUTRAL_MS = 400;
 
 // ============================================================
 //  Future extension hooks (compile-time feature flags)

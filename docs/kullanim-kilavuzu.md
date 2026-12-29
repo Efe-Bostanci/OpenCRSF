@@ -2,11 +2,11 @@
 
 [English](user-guide.md) · **Türkçe**
 
-Bu kılavuz, OpenCRSF v2.1.0 yazılımını RadioMaster Pocket (EdgeTX) ve
+Bu kılavuz, OpenCRSF v2.2.0 yazılımını RadioMaster Pocket (EdgeTX) ve
 "ileri / fren / geri" çalışan bir araba ESC'si ile kullanmak içindir.
 
-> **İlk denemeyi tekerlekler havadayken yap.** v2 sürüş mantığı bilgisayarda test
-> edildi, ancak geri geçiş süreleri ESC'den ESC'ye değişir ve araçta doğrulanmalıdır.
+> **İlk denemeyi tekerlekler havadayken yap.** Yazılım 120A bir araba
+> ESC'siyle araçta denendi, ancak geri geçiş süreleri ESC'den ESC'ye değişir.
 
 ## Kontroller
 
@@ -53,9 +53,9 @@ D ile R ters çıkarsa CH7'nin `Weight` değerini `-100` yap.
 2. Durum LED'i sabit yanmalı. P'deyken joystick'i oynat: motor dönmemeli.
 3. Joystick'i en aşağı al, SB'yi **D** yap, hafif gaz ver: tekerlekler ileri dönmeli.
 4. **SE**'ye basılı tut: tekerlekler durmalı.
-5. Joystick'i en aşağı al, SB'yi **R** yap, hafif gaz ver: son ileri gazdan
-   en az 1,5 saniye sonra kısa bir fren ve bekleme (yaklaşık 0,4 sn) olur, ardından
-   tekerlekler geri dönmeli.
+5. Joystick'i en aşağı al, SB'yi **R** yap ve yaklaşık 2,5 saniye bekle: kart kısa bir
+   fren ve beklemeyle ESC'yi geriye hazırlar. Sonra hafif gaz ver: tekerlekler geri
+   dönmeli.
 6. **D**'de hafif gaz ver, SE'ye bas, bırak ve 1 saniye içinde yeniden bas: tekerlekler
    geri dönmemeli. Dönerse `BRAKE_REPEAT_MS` değerini 0 yap.
 7. **D**'de hafif gaz verirken kumandayı kapat: motor yaklaşık yarım saniyede boşa
@@ -85,7 +85,7 @@ D ile R ters çıkarsa CH7'nin `Weight` değerini `-100` yap.
 |---|---|
 | Motor hiç dönmüyor | SB'nin P'de olmadığını, CH7'nin değiştiğini ve joystick'in en aşağıda −100 verdiğini kontrol et |
 | Araba D'de geri gidiyor | Önce SB yönünü kontrol et (CH7 `Weight = -100`). Yön doğruysa motorun üç kablosundan ikisini değiştir |
-| R'de geri gitmek yerine fren yapıyor | Joystick'i indirip tekrar ver. Sürekli oluyorsa `REVERSE_TAP_MS` ve `REVERSE_NEUTRAL_MS` değerlerini 400 yap |
+| R'de geri gitmek yerine fren yapıyor | Joystick'i indirip tekrar ver. Sürekli oluyorsa `REVERSE_TAP_MS` ve `REVERSE_NEUTRAL_MS` değerlerini 600 yap |
 | R'de hiç geri gitmiyor | ESC'nin geri vitesinin açık olduğunu ESC kılavuzundan kontrol et |
 | Fren çok sert | `BRAKE_PULSE_US` değerini 1500'e yaklaştır (örneğin 1200) |
 | Fren bırakılınca araba hafifçe frenlemeye devam ediyor | Normaldir, 1 saniye sürer. İstemezsen `BRAKE_REPEAT_MS` değerini 0 yap |

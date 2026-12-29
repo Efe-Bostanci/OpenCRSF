@@ -2,6 +2,17 @@
 
 Firmware versions are independent of hardware revisions.
 
+## [2.2.0] - 2026-12-29
+
+### Added
+
+- `OpenCRSF_40A`: a separate firmware for one-way ESCs, where 1000 µs means stop.
+
+### Changed
+
+- The brake tap and pause before reverse now start when R is selected, so one push of the
+  throttle is enough. Both last 400 ms instead of 200 ms.
+
 ## [2.1.0] - 2026-12-28
 
 ### Added
@@ -45,6 +56,7 @@ Firmware versions are independent of hardware revisions.
 
 - CRSF parser, six 50 Hz PWM outputs, failsafe, status LED and serial diagnostics.
 
+[2.2.0]: https://github.com/Efe-Bostanci/OpenCRSF/tree/main
 [2.1.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/Efe-Bostanci/OpenCRSF/tree/v1.0.0

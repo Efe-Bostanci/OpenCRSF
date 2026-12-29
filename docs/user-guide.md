@@ -2,11 +2,11 @@
 
 **English** · [Türkçe](kullanim-kilavuzu.md)
 
-This guide covers firmware v2.1.0 with a RadioMaster Pocket (EdgeTX) and a
+This guide covers firmware v2.2.0 with a RadioMaster Pocket (EdgeTX) and a
 "forward / brake / reverse" car ESC.
 
-> **Do the first test with the wheels off the ground.** The v2 drive logic is tested
-> on a PC, but the reverse timing differs between ESCs and must be confirmed on the car.
+> **Do the first test with the wheels off the ground.** The firmware has been
+> driven with one 120A car ESC, but the reverse timing differs between ESCs.
 
 ## Controls
 
@@ -53,9 +53,8 @@ If D and R are swapped, set the CH7 `Weight` to `-100`.
 2. The status LED should be solid. Move the stick in P: the motor must not turn.
 3. Lower the stick, select **D** and add a little throttle: the wheels turn forward.
 4. Hold **SE**: the wheels stop.
-5. Lower the stick, select **R** and add a little throttle: at least 1.5 s after the
-   last forward throttle there is a short brake and pause (about 0.4 s), then the wheels
-   turn backward.
+5. Lower the stick, select **R** and wait about 2.5 s: the board prepares the ESC with a
+   short brake and pause. Then add a little throttle: the wheels turn backward.
 6. In **D**, add a little throttle, press SE, release it and press again within 1 second:
    the wheels must not turn backward. If they do, set `BRAKE_REPEAT_MS` to 0.
 7. In **D**, turn off the radio while adding a little throttle: the motor must go to
@@ -85,7 +84,7 @@ If D and R are swapped, set the CH7 `Weight` to `-100`.
 |---|---|
 | Motor never turns | Check that SB is not in P, CH7 changes, and CH3 reaches −100 at the bottom |
 | Car reverses in D | Check the SB direction first (CH7 `Weight = -100`). If it is correct, swap two of the three motor wires |
-| R brakes instead of reversing | Lower the stick and try again. If it persists, set `REVERSE_TAP_MS` and `REVERSE_NEUTRAL_MS` to 400 |
+| R brakes instead of reversing | Lower the stick and try again. If it persists, set `REVERSE_TAP_MS` and `REVERSE_NEUTRAL_MS` to 600 |
 | R never reverses | Check in the ESC manual that reverse is enabled |
 | Brake is too strong | Move `BRAKE_PULSE_US` towards 1500 (for example 1200) |
 | Car keeps braking lightly after SE is released | Normal, it lasts 1 second. Set `BRAKE_REPEAT_MS` to 0 to turn it off |

@@ -20,6 +20,10 @@ jobs:
             tests/test_firmware.cpp firmware/OpenCRSF/drive_mode.cpp \
             firmware/OpenCRSF/crsf.cpp firmware/OpenCRSF/crc.cpp -o test_firmware
           ./test_firmware
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined \
+            -Itests/stubs -Ifirmware/OpenCRSF_40A \
+            tests/test_firmware_40a.cpp firmware/OpenCRSF_40A/drive_mode.cpp -o test_firmware_40a
+          ./test_firmware_40a
 
   build:
     runs-on: ubuntu-latest
@@ -31,4 +35,6 @@ jobs:
           arduino-cli core update-index
           arduino-cli core install esp32:esp32@3.3.10
       - name: Compile for ESP32-C3
-        run: arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc firmware/OpenCRSF
+        run: |
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc firmware/OpenCRSF
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:CDCOnBoot=cdc firmware/OpenCRSF_40A

@@ -17,6 +17,7 @@ car-style controls: a D / P / R gear switch and a brake button.
 - CRSF parser written from scratch, with no external libraries
 - Six 50 Hz PWM outputs, 1000 to 2000 µs
 - D / P / R gears and brake for "forward / brake / reverse" car ESCs
+- Separate firmware for one-way ESCs
 - Throttle lock at power-up, after gear changes and after signal loss
 - Failsafe after 500 ms without a signal
 - Status LED and USB serial diagnostics
@@ -25,8 +26,9 @@ car-style controls: a D / P / R gear switch and a brake button.
 
 ## Quick start
 
-1. Open [`firmware/OpenCRSF/OpenCRSF.ino`](firmware/OpenCRSF/OpenCRSF.ino) in Arduino IDE 2
-   with the esp32 board package 3.x.
+1. Open the firmware for your ESC in Arduino IDE 2 with the esp32 board package 3.x:
+   - Two-way car ESC: [`OpenCRSF.ino`](firmware/OpenCRSF/OpenCRSF.ino)
+   - One-way ESC without reverse: [`OpenCRSF_40A.ino`](firmware/OpenCRSF_40A/OpenCRSF_40A.ino)
 2. Select **ESP32C3 Dev Module**, enable **USB CDC On Boot** and upload.
 3. On the radio, assign the gear switch to **CH7** and the brake button to **CH8**.
 4. Follow the [user guide](docs/user-guide.md) for the first test, with the wheels off the
@@ -49,13 +51,14 @@ car-style controls: a D / P / R gear switch and a brake button.
 
 | Part | Version | Status |
 |---|---|---|
-| Firmware | [2.1.0](CHANGELOG.md) | Builds and passes PC tests; drive mode not yet confirmed on a car |
+| Firmware, two-way ESC | [2.2.0](CHANGELOG.md) | Forward and reverse work on a car with a 120A ESC |
+| Firmware, one-way ESC | [2.2.0](CHANGELOG.md) | Works on the bench with a 40A ESC |
 | Hardware V1 | 1.0 | Built and tested |
 | Hardware V2 | 2.1 | Manufactured, assembled and working |
 | Enclosure | for V2.1 | Printed and fits |
 | Hardware V3 | – | Planned: buck-regulated electronics rail |
 
-Next: confirm the drive mode on the car and publish the V2.1 schematic and production files.
+Next: publish the V2.1 schematic and production files.
 
 ## Documentation
 
